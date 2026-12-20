@@ -82,8 +82,10 @@ class AutoTuningMPPIC(AutoTuningMPPI):
                          max(1, int(p.window_downstream)), int(p.window_lag), int(p.rollback_behind),
                          int(p.rollback_ahead), int(p.laps_without_improvement),
                          self.walls.map_width, self.walls.map_height, int(getattr(p, "threads", 1)),
-                         int(getattr(p, "scalar_math", False)), int(sim_cfg.seed)], dtype=np.int32)
+                         int(getattr(p, "scalar_math", False)), int(sim_cfg.seed), int(getattr(p, "reflect", False))],
+                        dtype=np.int32)
         self.noise_source = str(getattr(p, "noise", "torch"))
+        self.noise_fn = None  # optional: standard noise of another distribution, (count, horizon) -> (count, horizon, 2)
         dbl = np.array([
             self.dt, float(p.noise_correlation), float(p.temperature), float(p.noise_std[0]), float(p.noise_std[1]),
             float(p.window_noise_scale), float(p.cost_position), float(p.cost_heading), float(p.cost_speed_shortfall),
@@ -153,7 +155,12 @@ class AutoTuningMPPIC(AutoTuningMPPI):
         window = self._lib.atm_step_begin(self._ctl, self._state_ptr)
         # Noise in the order of the Python controller: driving samples, then window candidates.
         cmd = self._command
-        if self.noise_source == "c":
+        if self.noise_fn is not None:  # another sampling distribution: noise_fn(count, horizon) -> (count, horizon, 2)
+            self._eps.copy_(torch.as_tensor(self.noise_fn(self._eps.shape[0], self.horizon)))
+            if window:
+                self._eps_w.copy_(torch.as_tensor(self.noise_fn(self._eps_w.shape[0], self.horizon)))
+            self._lib.atm_step_end(self._ctl, self._eps_ptr, self._eps_w_ptr, self._command_ptr)
+        elif self.noise_source == "c":
             self._lib.atm_step_end(self._ctl, None, None, self._command_ptr)
         else:
             torch.randn(self._eps.shape, out=self._eps)

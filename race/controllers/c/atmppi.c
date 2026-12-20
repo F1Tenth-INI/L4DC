@@ -159,7 +159,7 @@ typedef struct {
     float wpend[32];
     /* last step outputs */
     float steering, accel;
-    int threads, scalar_math;
+    int threads, scalar_math, reflect;
     uint32_t rng_seed, rng_counter;
     float *own_eps;
 } Ctl;
@@ -832,6 +832,11 @@ static void refresh_recovery(Ctl *c, const float *s) {
 }
 
 /* ------------------------------------------------------------------ sampling */
+static float reflectf(float x, float lo, float hi) { /* torch.remainder: the result has the sign of the divisor */
+    float w = hi - lo, y = fmodf(x - lo, 2.0f * w);
+    if (y < 0) y += 2.0f * w;
+    return lo + (y > w ? 2.0f * w - y : y);
+}
 /* nominal (h, 2), eps (count, h, 2) -> out (count, h, 2) */
 static void sample_actions(Ctl *c, const float *nominal, int count, double noise_scale, const float *eps, float *out) {
     const int h = c->h;
@@ -859,6 +864,11 @@ static void sample_actions(Ctl *c, const float *nominal, int count, double noise
                 o[t * 2 + i] = v;
             }
         }
+        if (c->reflect) /* ablation: commands beyond the limits are mirrored back inside instead of clipped */
+            for (int t = 0; t < h; t++) {
+                o[t * 2] = reflectf(o[t * 2], -1.0f, 1.0f);
+                o[t * 2 + 1] = reflectf(o[t * 2 + 1], c->brake_lim, c->accel_lim);
+            }
         for (int t = 0; t < h; t++) {
             o[t * 2] = jclip(o[t * 2], -1.0f, 1.0f);
             o[t * 2 + 1] = jclip(o[t * 2 + 1], c->brake_lim, c->accel_lim);
@@ -1340,6 +1350,7 @@ Ctl *atm_create(const int *ints, const double *dbl, const float *cp, const doubl
     c->threads = ints[13] > 0 ? ints[13] : 1;
     c->scalar_math = ints[14];
     c->rng_seed = (uint32_t)ints[15];
+    c->reflect = ints[16];
     c->own_eps = (float *)calloc((size_t)(c->k > c->kw ? c->k : c->kw) * h * 2 + 2, 4);
     return c;
 }
