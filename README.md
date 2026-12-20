@@ -135,3 +135,22 @@ To repeat the paper's experiments:
 | [race/controllers/drive_costs_jax.py](race/controllers/drive_costs_jax.py) | its driving cost |
 | [race/controllers/walls.py](race/controllers/walls.py) | its wall distances |
 | [race/render.py](race/render.py) | pygame window |
+
+## C implementations
+
+[race/controllers/c](race/controllers/c) has both controllers in C: the same algorithms, parameters and models,
+with the rollouts vectorized over the samples (AVX2) and optional threads. Select them in
+[settings/settings.yml](settings/settings.yml) with `atmppi.implementation: c` or `mppi.implementation: c`
+(and `threads`). The library is compiled with gcc on first use. Up to float rounding they compute what the Python
+controllers compute: `python -m race.controllers.c.check 120 resync` runs both Auto-Tuning MPPI implementations
+in lockstep on the same observations and random numbers (`... resync mppi` for MPPI), and
+`python -m race.controllers.c.timing` measures the time per control step of all of them.
+
+Median time per control step on a desktop PC (AMD Ryzen 9 5950X, icra2022, 50 rollouts unless noted):
+
+| Controller | Python | C, 1 thread | C, 4 threads |
+|---|---|---|---|
+| Auto-Tuning MPPI, learning | 15.35 ms | 0.48 ms | 0.20 ms |
+| Auto-Tuning MPPI, frozen memory | 8.26 ms | 0.27 ms | 0.12 ms |
+| MPPI, 50 rollouts | 3.10 ms | 0.25 ms | 0.09 ms |
+| MPPI, 2048 rollouts | 19.22 ms | 6.96 ms | 1.97 ms |

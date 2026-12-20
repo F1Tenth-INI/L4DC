@@ -34,6 +34,10 @@ def load_settings(path: str = SETTINGS_FILE) -> SimpleNamespace:
         raise ValueError(f"simulation.waypoints must be raceline or midline, got {sim.waypoints!r}")
     if cfg.controller not in ("atmppi", "mppi"):
         raise ValueError(f"controller must be atmppi or mppi, got {cfg.controller!r}")
+    if getattr(cfg.atmppi, "implementation", "python") not in ("python", "c"):
+        raise ValueError(f"atmppi.implementation must be python or c, got {cfg.atmppi.implementation!r}")
+    if getattr(cfg.mppi, "implementation", "python") not in ("python", "c"):
+        raise ValueError(f"mppi.implementation must be python or c, got {cfg.mppi.implementation!r}")
     sim.delay_steps = int(round(sim.control_delay / sim.timestep_control))  # in control steps
     sim.substeps = int(round(sim.timestep_control / TIMESTEP_SIM))
     return cfg

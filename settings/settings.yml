@@ -19,9 +19,15 @@ simulation:
 # Baseline MPPI, with its original cost function.
 mppi:
   rollouts: 2000            # [K] sampled control sequences per step (paper: 50 and 2000)
+  implementation: python    # python | c: mppi_step in C (race/controllers/c)
+  threads: 1                # C only: threads for the rollouts
+  noise: c                  # C only: c (drawn in C) | jax (the JAX normals of the Python version, identical to it)
 
 # Auto-Tuning MPPI. Defaults are the tuned values (icra2022, 50 rollouts).
 atmppi:
+  implementation: python   # python | c: the same controller with the control step in C (race/controllers/c)
+  threads: 1                # C only: threads for the rollouts, costs and window updates
+  noise: torch              # C only: torch (the same torch.randn draws as the Python version) | c (drawn in C, faster)
   rollouts: 50              # [K]   driving samples
   window_samples: 50        # [K_w] window candidates rolled out per step
   horizon: 35               # [H]   steps (1.4 s)

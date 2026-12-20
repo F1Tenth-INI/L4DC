@@ -55,11 +55,17 @@ class Simulation:
         self.noise_level = np.array(noise if isinstance(noise, list) else [noise] * STATE_DIM, dtype=np.float64)
 
         if cfg.controller == "atmppi":
-            from race.controllers.atmppi import AutoTuningMPPI
+            if getattr(cfg.atmppi, "implementation", "python") == "c":
+                from race.controllers.c import AutoTuningMPPIC as AutoTuningMPPI
+            else:
+                from race.controllers.atmppi import AutoTuningMPPI
             self.controller = AutoTuningMPPI(cfg.atmppi, sim, self.car, self.track)
             self.controller_name = f"Auto-Tuning MPPI, {cfg.atmppi.rollouts} rollouts"
         else:
-            from race.controllers.mppi import MPPI
+            if getattr(cfg.mppi, "implementation", "python") == "c":
+                from race.controllers.c import MPPIC as MPPI
+            else:
+                from race.controllers.mppi import MPPI
             self.controller = MPPI(cfg.mppi, sim, self.car, self.track)
             self.controller_name = f"MPPI, {cfg.mppi.rollouts} rollouts"
 
